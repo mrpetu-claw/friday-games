@@ -337,11 +337,78 @@ do $$ declare r jsonb; m jsonb; first_clue text; m_id text; next_id text; begin
 end $$;
 reset role;
 
+-- Buying clues: competitive only, costs the clue's points, buyer-only, host can refund
+delete from public.rate_limits;
+set role anon;
+do $$ declare r jsonb; c text; cred text; ana text; ben text; sam text; st jsonb; shop jsonb; ev text; co jsonb;
+begin
+  r := public.create_session('competitive'); c := r->>'code'; cred := r->>'host_credential';
+  insert into t values ('shop_code', c);
+  ana := public.join_session(c, 'Ana')->>'player_token';
+  ben := public.join_session(c, 'Ben')->>'player_token';
+  sam := public.join_session(c, 'Sam', true)->>'player_token';
+
+  shop := public.player_get_shop(c, ana);
+  if (shop->>'can_buy')::boolean or shop->>'blocked_reason' <> 'no_mystery' then raise exception 'FAIL shop before mystery %', shop; end if;
+  perform public.host_start_mystery(c, cred, 'MS-001');
+
+  -- no points yet
+  shop := public.player_get_shop(c, ana);
+  if (shop->>'next_cost')::int <> 3 or shop->>'blocked_reason' <> 'not_enough_points' then raise exception 'FAIL shop broke %', shop; end if;
+  begin perform public.player_buy_clue(c, ana); raise exception 'FAIL bought with no points';
+  exception when raise_exception then if sqlerrm <> 'not_enough_points' then raise; end if; end;
+
+  st := public.host_get_state(c, cred);
+  perform public.host_award_bonus(c, cred, 'partial', (select (x->>'id')::uuid from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ana'));
+  perform public.host_award_bonus(c, cred, 'partial', (select (x->>'id')::uuid from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ana'));
+
+  -- buy the first two clues in story order (3 points each), from 10 points
+  shop := public.player_buy_clue(c, ana);
+  if (shop->>'score')::int <> 7 or jsonb_array_length(shop->'bought') <> 1
+     or shop->'bought'->0->>'text' <> (st->'round'->'clues'->0->>'text') then raise exception 'FAIL first buy %', shop; end if;
+  shop := public.player_buy_clue(c, ana);
+  if (shop->>'score')::int <> 4 or jsonb_array_length(shop->'bought') <> 2 then raise exception 'FAIL second buy %', shop; end if;
+
+  -- private: not revealed publicly, other players don't see it
+  if jsonb_array_length(public.get_public_state(c)->'round'->'revealed_clues') <> 0 then raise exception 'FAIL bought clue went public'; end if;
+  shop := public.player_get_shop(c, ben);
+  if jsonb_array_length(shop->'bought') <> 0 or (shop->>'next_cost')::int <> 3 then raise exception 'FAIL Ben sees Ana clue %', shop; end if;
+
+  -- a clue found in play is skipped by the shop
+  st := public.host_get_state(c, cred);
+  perform public.host_award_clue(c, cred, (st->'round'->'clues'->0->>'id')::uuid,
+    (select (x->>'id')::uuid from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ben'));
+  shop := public.player_get_shop(c, ben);
+  if shop->>'blocked_reason' is not null or shop->>'next_cost' is null
+     or (shop->>'next_cost')::int <> (st->'round'->'clues'->1->>'points')::int then raise exception 'FAIL skip found clue %', shop; end if;
+
+  -- host sees who bought what; refund restores points and the clue
+  st := public.host_get_state(c, cred);
+  if st->'round'->'clues'->1->'bought_by' <> '["Ana"]'::jsonb then raise exception 'FAIL bought_by %', st->'round'->'clues'->1; end if;
+  select e->>'id' into ev from jsonb_array_elements(st->'events') e
+   where e->>'reason' = 'purchase' and e->>'player' = 'Ana' order by e->>'created_at' desc limit 1;
+  perform public.host_reverse_event(c, cred, ev::uuid);
+  shop := public.player_get_shop(c, ana);
+  if (shop->>'score')::int <> 7 or jsonb_array_length(shop->'bought') <> 1 or (shop->>'can_buy')::boolean is not true then raise exception 'FAIL refund %', shop; end if;
+
+  -- spectators, strangers and cooperative games can't buy
+  begin perform public.player_buy_clue(c, sam); raise exception 'FAIL spectator bought';
+  exception when raise_exception then if sqlerrm <> 'spectators_cannot_buy' then raise; end if; end;
+  begin perform public.player_get_shop(c, 'not-a-token'); raise exception 'FAIL stranger';
+  exception when raise_exception then if sqlerrm <> 'not_joined' then raise; end if; end;
+  co := public.create_session('cooperative');
+  if public.player_get_shop(co->>'code', public.join_session(co->>'code', 'Cy')->>'player_token')->>'blocked_reason' <> 'cooperative'
+    then raise exception 'FAIL coop shop'; end if;
+  begin perform 1 from public.clue_purchases; raise exception 'FAIL anon read purchases';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 -- Housekeeping: a finished session with players, awards and reversals deletes cleanly
-update public.sessions set created_at = now() - interval '8 days' where public_code = (select v from t where k='code');
+update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code'));
 select game_private.cleanup();
 do $$ begin
-  if exists (select 1 from public.sessions where public_code = (select v from t where k='code')) then
+  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code'))) then
     raise exception 'FAIL cleanup did not delete old session'; end if;
 end $$;
 

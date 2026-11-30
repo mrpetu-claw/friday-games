@@ -84,6 +84,8 @@ export interface HostClue {
   points: number
   sort_order: number
   award: { id: string; player_id: string | null; player: string | null; awarded_at: string } | null
+  /** Players who bought this clue privately (competitive mode). */
+  bought_by?: string[]
 }
 
 export interface HostRound extends PublicRound {
@@ -102,7 +104,7 @@ export interface CatalogEntry {
 
 export interface ScoreEvent {
   id: string
-  reason: 'clue' | 'partial' | 'solve' | 'wrong_guess' | 'reversal'
+  reason: 'clue' | 'partial' | 'solve' | 'wrong_guess' | 'reversal' | 'purchase'
   amount: number
   player: string | null
   round_seq: number | null
@@ -151,4 +153,13 @@ export interface AdminMystery {
   times_played?: number
   in_play?: boolean
   clues: AdminClue[]
+}
+
+/** A player's private clue shop for the current mystery. */
+export interface ClueShop {
+  score: number
+  next_cost: number | null
+  can_buy: boolean
+  blocked_reason: 'cooperative' | 'spectator' | 'no_mystery' | 'solved' | 'none_left' | 'not_enough_points' | null
+  bought: { id: string; text: string; points: number; bought_at: string }[]
 }

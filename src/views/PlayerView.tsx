@@ -1,19 +1,22 @@
-import { CheckCircle2, Crown, Eye, Search, UserPlus } from 'lucide-react'
+import { CheckCircle2, Coins, Crown, Eye, Lock, Search, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ConnectionBadge, ErrorNote, PageSkeleton, Scoreboard, Shell, Timer } from '../components/common'
+import { ConfirmButton } from '../components/ConfirmButton'
 import { MysteryImage } from '../components/MysteryImage'
-import { getPublicState, whoami } from '../lib/api'
+import { buyClue, GameError, getClueShop, getPublicState, whoami } from '../lib/api'
 import { rankPlayers, resultHeadline } from '../lib/game'
 import { routeUrl } from '../lib/router'
 import { playerToken } from '../lib/storage'
-import type { Board, SessionInfo } from '../lib/types'
+import type { Board, ClueShop, SessionInfo } from '../lib/types'
 import { useLiveState } from '../lib/useLiveState'
 
 // Public screen, shown on the shared Teams screen. Page pattern: Detail.
 // It only ever receives the public payload: no solution until Reveal, no
-// unrevealed clues, no keys.
+// unrevealed clues, no keys. The one exception is a player's own device: clues
+// that player bought appear for them alone (the host's shared screen has no
+// player token, so it never shows them).
 export default function PlayerView({ code }: { code: string }) {
-  const { data, error, connection } = useLiveState(code, () => getPublicState(code))
+  const { data, error, connection, refresh } = useLiveState(code, () => getPublicState(code))
   const [me, setMe] = useState<{ id: string; name: string } | null>(null)
   const version = data?.session.version
 
@@ -24,6 +27,32 @@ export default function PlayerView({ code }: { code: string }) {
       .then((w) => setMe(w.status === 'player' ? { id: w.player_id, name: w.name } : null))
       .catch(() => undefined)
   }, [code, version])
+
+  const [shop, setShop] = useState<ClueShop | null>(null)
+  const [shopError, setShopError] = useState<string | null>(null)
+  const [buying, setBuying] = useState(false)
+  useEffect(() => {
+    const token = playerToken.get(code)
+    if (!token || !me) return setShop(null)
+    getClueShop(code, token)
+      .then(setShop)
+      .catch(() => setShop(null))
+  }, [code, version, me])
+
+  const buy = async () => {
+    const token = playerToken.get(code)
+    if (!token) return
+    setBuying(true)
+    setShopError(null)
+    try {
+      setShop(await buyClue(code, token))
+      void refresh()
+    } catch (e) {
+      setShopError((e instanceof GameError ? e : new GameError('unknown')).message)
+    } finally {
+      setBuying(false)
+    }
+  }
 
   if (!data) {
     return (
@@ -46,7 +75,9 @@ export default function PlayerView({ code }: { code: string }) {
   }
 
   const { session, round, board } = data
-  const hidden = round ? Math.max(0, round.clue_count - round.revealed_clues.length) : 0
+  const publicIds = new Set(round?.revealed_clues.map((c) => c.id) ?? [])
+  const myClues = (shop?.bought ?? []).filter((c) => !publicIds.has(c.id))
+  const hidden = round ? Math.max(0, round.clue_count - round.revealed_clues.length - myClues.length) : 0
 
   return (
     <Shell wide>
@@ -112,6 +143,14 @@ export default function PlayerView({ code }: { code: string }) {
                       </span>
                     </li>
                   ))}
+                  {myClues.map((c) => (
+                    <li key={c.id} className="clue-bought-row">
+                      <span className="clue-text clue-private">{c.text}</span>
+                      <span className="clue-by">
+                        <Lock size={14} aria-hidden="true" /> Only you
+                      </span>
+                    </li>
+                  ))}
                   {Array.from({ length: hidden }).map((_, i) => (
                     <li key={`hidden-${i}`} className="clue-hidden" aria-label="Clue not found yet">
                       <span className="clue-text">Not found yet</span>
@@ -135,6 +174,7 @@ export default function PlayerView({ code }: { code: string }) {
           </article>
           <aside>
             <Scoreboard session={session} board={board} highlightId={me?.id} />
+            {shop && session.status !== 'ended' && <ShopCard shop={shop} busy={buying} error={shopError} onBuy={buy} />}
             {session.status !== 'ended' && !me && (
               <a className="btn btn-block join-cta" href={`#/join/${session.code}`}>
                 <UserPlus size={18} aria-hidden="true" /> Join this game
@@ -144,6 +184,48 @@ export default function PlayerView({ code }: { code: string }) {
         </div>
       )}
     </Shell>
+  )
+}
+
+/** A player's own clue shop: spend points on the next clue, which only they see. */
+function ShopCard({ shop, busy, error, onBuy }: { shop: ClueShop; busy: boolean; error: string | null; onBuy: () => void }) {
+  if (shop.blocked_reason && ['cooperative', 'spectator', 'no_mystery'].includes(shop.blocked_reason)) return null
+  const cost = shop.next_cost ?? 0
+  const hint =
+    shop.blocked_reason === 'not_enough_points'
+      ? `The next clue costs ${cost} points and you have ${shop.score}. Find clues to earn more.`
+      : shop.blocked_reason === 'none_left'
+        ? 'Every clue is found or bought. Time to crack the case.'
+        : shop.blocked_reason === 'solved'
+          ? 'Case solved. The shop opens again with the next mystery.'
+          : null
+  return (
+    <section className="card shop" aria-labelledby="shop-title">
+      <h2 id="shop-title">
+        <Coins size={20} aria-hidden="true" /> Buy a clue
+      </h2>
+      <p className="muted">Spend your points on the next clue. Only you will see it.</p>
+      {shop.can_buy ? (
+        <ConfirmButton
+          className="btn btn-primary btn-block"
+          danger={false}
+          disabled={busy}
+          title={`Buy the next clue for ${cost} points?`}
+          body={`It appears on your screen only. Your score goes from ${shop.score} to ${shop.score - cost}.`}
+          confirmLabel={`Buy clue for ${cost} points`}
+          onConfirm={onBuy}
+        >
+          {busy ? 'Buying…' : `Buy next clue for ${cost} points`}
+        </ConfirmButton>
+      ) : (
+        hint && <p className="shop-hint">{hint}</p>
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   )
 }
 

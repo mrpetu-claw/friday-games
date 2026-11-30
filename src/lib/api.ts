@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { AdminMystery, HostState, PublicState, WhoAmI } from './types'
+import type { AdminMystery, ClueShop, HostState, PublicState, WhoAmI } from './types'
 
 const MESSAGES: Record<string, string> = {
   not_found: 'No game found with that code. Check the code and try again.',
@@ -30,6 +30,12 @@ const MESSAGES: Record<string, string> = {
   mystery_in_play: 'This mystery is being played right now. Edit it after the round closes.',
   mystery_used: 'This mystery has already been played, so it can’t be deleted. Archive it instead.',
   invalid_image: 'That file isn’t a supported image (use JPG, PNG or WebP).',
+  not_joined: 'This browser isn’t joined to the game. Join with your name first.',
+  not_enough_points: 'You don’t have enough points for the next clue yet.',
+  no_clues_left: 'There are no clues left to buy for this mystery.',
+  buying_competitive_only: 'Buying clues is only available in competitive games.',
+  spectators_cannot_buy: 'Spectators can’t buy clues.',
+  mystery_already_solved: 'This mystery is already solved, so there’s nothing to buy.',
   image_too_large: 'That image is too large even after compression. Try a smaller one.',
 }
 
@@ -68,6 +74,12 @@ export const joinSession = (code: string, name: string, spectator: boolean) =>
   })
 
 export const whoami = (code: string, token: string) => call<WhoAmI>('whoami', { p_code: code, p_token: token })
+
+export const getClueShop = (code: string, token: string) =>
+  call<ClueShop>('player_get_shop', { p_code: code, p_token: token })
+
+export const buyClue = (code: string, token: string) =>
+  call<ClueShop>('player_buy_clue', { p_code: code, p_token: token })
 
 export const requestLink = (code: string, linkCode: string) =>
   call<{ claim_token: string; name: string }>('request_link', { p_code: code, p_link_code: linkCode })

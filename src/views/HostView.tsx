@@ -347,6 +347,9 @@ function MysteryPanel({ state, api, act, busy }: { state: HostState; api: HostAp
                     +{c.points}
                     {awarded && `, ${c.award!.player ?? 'team'}`}
                   </span>
+                  {(c.bought_by ?? []).length > 0 && (
+                    <span className="clue-bought">Bought by {c.bought_by!.join(', ')}</span>
+                  )}
                 </span>
               </label>
             </li>
@@ -636,6 +639,7 @@ const REASON: Record<ScoreEvent['reason'], string> = {
   solve: 'Solved',
   wrong_guess: 'Wrong guess',
   reversal: 'Undone',
+  purchase: 'Bought clue',
 }
 
 function EventLog({ events, api, act, disabled }: { events: ScoreEvent[]; api: HostApi; act: Act; disabled: boolean }) {
@@ -649,9 +653,9 @@ function EventLog({ events, api, act, disabled }: { events: ScoreEvent[]; api: H
             <span className="muted small">{new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>{' '}
             <strong>{e.amount > 0 ? `+${e.amount}` : e.amount}</strong> {REASON[e.reason]}, {e.player ?? 'team'}
             {e.clue && <span className="muted small"> ({e.clue})</span>}
-            {!disabled && !e.reversed && ['partial', 'solve', 'wrong_guess'].includes(e.reason) && (
+            {!disabled && !e.reversed && ['partial', 'solve', 'wrong_guess', 'purchase'].includes(e.reason) && (
               <button className="btn btn-small" onClick={() => act(() => api.reverseEvent(e.id))}>
-                Undo score
+                {e.reason === 'purchase' ? 'Refund' : 'Undo score'}
               </button>
             )}
           </li>

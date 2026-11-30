@@ -133,7 +133,7 @@ export function HowToPlay() {
           </li>
           <li>
             <h2>Ask yes-or-no questions</h2>
-            <p>The host only answers yes, no or irrelevant. When you uncover a key fact, it lights up as a clue and you score points.</p>
+            <p>The host only answers yes, no or irrelevant. When you uncover a key fact, it lights up as a clue and you score points. Stuck? In competitive games you can spend points to buy the next clue, which only you will see.</p>
           </li>
           <li>
             <h2>Solve it</h2>
