@@ -500,9 +500,11 @@ begin
   exception when raise_exception then if sqlerrm <> 'four_options_required' then raise; end if; end;
   begin perform public.admin_list_trivia('wrong'); raise exception 'FAIL admin auth';
   exception when raise_exception then if sqlerrm <> 'not_admin' then raise; end if; end;
-  if jsonb_array_length(public.admin_list_trivia('test-admin-key-0123456789')) < 101 then raise exception 'FAIL starter pack'; end if;
+  if jsonb_array_length(public.admin_list_trivia('test-admin-key-0123456789')) <> 126 then raise exception 'FAIL starter + Christmas packs'; end if;
   perform public.admin_delete_trivia('test-admin-key-0123456789', (q->>'id')::uuid);
-  if jsonb_array_length(public.admin_list_trivia('test-admin-key-0123456789')) <> 100 then raise exception 'FAIL delete trivia'; end if;
+  if jsonb_array_length(public.admin_list_trivia('test-admin-key-0123456789')) <> 125 then raise exception 'FAIL delete trivia'; end if;
+  if (select count(*) from jsonb_array_elements(public.admin_list_trivia('test-admin-key-0123456789')) x where x->>'category' = 'Christmas') <> 25
+    then raise exception 'FAIL Christmas pack'; end if;
   begin perform 1 from public.trivia_questions; raise exception 'FAIL anon read questions';
   exception when insufficient_privilege then null; end;
 end $$;
