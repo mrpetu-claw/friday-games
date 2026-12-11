@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Eye, Play } from 'lucide-react'
+import { CheckCircle2, Clock, Eye, Hourglass, Lock, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getPublicState, type HostApi } from '../../lib/api'
 import type { HostState, HostTriviaState, TriviaPublic } from '../../lib/types'
@@ -46,6 +46,7 @@ export function TriviaHost({
   }
   const version = state.session.version
 
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     let cancelled = false
     Promise.all([getPublicState(code), api.triviaState()])
@@ -58,7 +59,16 @@ export function TriviaHost({
     return () => {
       cancelled = true
     }
-  }, [code, version]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [code, version, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // While a question is open, check every 2 seconds so lock-ins show up at once
+  // even if the live connection is slow.
+  const isOpen = trivia?.status === 'open'
+  useEffect(() => {
+    if (!isOpen) return
+    const t = window.setInterval(() => setTick((n) => n + 1), 2000)
+    return () => window.clearInterval(t)
+  }, [isOpen])
 
   const open = trivia?.status === 'open'
   const left = useCountdown(state.session, open ? trivia!.closes_at : null)
@@ -67,6 +77,14 @@ export function TriviaHost({
   const players = state.board.players.filter((p) => p.role === 'player').length
   const remaining = (hostView?.categories ?? []).reduce((a, c) => a + c.left, 0)
   const picked = hostView?.categories.find((c) => c.name === category)
+  // Every player, in the order they locked in, then those still thinking
+  const answered = hostView?.answered ?? []
+  const roster = [
+    ...answered.map((a) => ({ name: a.name, locked: true, seconds: a.seconds })),
+    ...state.board.players
+      .filter((p) => p.role === 'player' && !answered.some((a) => a.name === p.name))
+      .map((p) => ({ name: p.name, locked: false, seconds: 0 })),
+  ]
 
   return (
     <section className="sheet trivia-host" aria-labelledby="trivia-host-title">
@@ -102,14 +120,24 @@ export function TriviaHost({
               </li>
             ))}
           </ol>
-          <p className="muted">
-            <strong>
-              {trivia.answered} of {trivia.eligible}
-            </strong>{' '}
-            answered
-            {hostView && hostView.answered.length > 0 && `: ${hostView.answered.map((a) => a.name).join(', ')}`}
-          </p>
-          <div className="trivia-actions">
+          <div className="lockins">
+            <h3>
+              Locked in{' '}
+              <span className="count">
+                {trivia.answered} of {trivia.eligible}
+              </span>
+            </h3>
+            <ul className="lockin-list">
+              {roster.map((p) => (
+                <li key={p.name} className={p.locked ? 'is-locked' : ''}>
+                  {p.locked ? <Lock size={16} aria-hidden="true" /> : <Hourglass size={16} aria-hidden="true" />}
+                  <span className="lockin-name">{p.name}</span>
+                  <span className="lockin-state">{p.locked ? `Locked in · ${p.seconds} s` : timeUp ? 'No answer' : 'Thinking…'}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className={`trivia-actions ${everyone || timeUp ? 'is-ready' : ''}`} role="status">
             <button
               className={`btn ${timeUp || everyone ? 'btn-primary' : ''}`}
               disabled={busy}
@@ -117,8 +145,12 @@ export function TriviaHost({
             >
               <Eye size={18} aria-hidden="true" /> Reveal answer
             </button>
-            <span className="muted small">
-              {everyone ? 'Everyone has answered.' : timeUp ? 'Time’s up. Reveal to score the round.' : 'You can reveal early at any time.'}
+            <span className={everyone || timeUp ? 'ready-note' : 'muted small'}>
+              {everyone
+                ? 'Everyone has locked in. Reveal the answer and move on.'
+                : timeUp
+                  ? 'Time’s up. Reveal to score the round.'
+                  : 'You can reveal early at any time.'}
             </span>
           </div>
         </>
