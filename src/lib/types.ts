@@ -32,6 +32,8 @@ export interface BoardPlayer {
   linked: boolean
   score: number
   clues: number
+  /** Trivia Battle: correct answers. */
+  correct?: number
 }
 
 export interface Board {
@@ -39,6 +41,7 @@ export interface Board {
   team_score: number
   mysteries_played: number
   mysteries_solved: number
+  questions_played?: number
   winners: string[] | null
   team_success: boolean | null
 }
@@ -76,6 +79,7 @@ export interface PublicState {
   session: SessionInfo
   round: PublicRound | null
   board: Board
+  trivia?: TriviaPublic | null
 }
 
 export interface HostClue {
@@ -104,7 +108,7 @@ export interface CatalogEntry {
 
 export interface ScoreEvent {
   id: string
-  reason: 'clue' | 'partial' | 'solve' | 'wrong_guess' | 'reversal' | 'purchase'
+  reason: 'clue' | 'partial' | 'solve' | 'wrong_guess' | 'reversal' | 'purchase' | 'trivia'
   amount: number
   player: string | null
   round_seq: number | null
@@ -162,4 +166,48 @@ export interface ClueShop {
   can_buy: boolean
   blocked_reason: 'cooperative' | 'spectator' | 'no_mystery' | 'solved' | 'none_left' | 'not_enough_points' | null
   bought: { id: string; text: string; points: number; bought_at: string }[]
+}
+
+/** Trivia Battle: the current question as everyone may see it. */
+export interface TriviaPublic {
+  id: string
+  seq: number
+  status: 'open' | 'revealed'
+  opened_at: string
+  closes_at: string
+  revealed_at: string | null
+  category: string
+  difficulty: 'Easy' | 'Medium' | 'Hard'
+  question: string
+  options: string[]
+  answered: number
+  eligible: number
+  /** Only after reveal */
+  correct: number | null
+  counts: number[] | null
+  fastest: { name: string; seconds: number } | null
+}
+
+/** Trivia Battle: this player's answer to the current question. */
+export interface TriviaMe {
+  round_id: string | null
+  choice: number | null
+  /** After reveal: points earned (0 when wrong or no answer) */
+  points: number | null
+}
+
+export interface HostTriviaState {
+  correct: number | null
+  answered: { name: string; choice: number; seconds: number }[]
+  categories: { name: string; left: number }[]
+}
+
+export interface AdminTrivia {
+  id?: string
+  category: string
+  difficulty: 'Easy' | 'Medium' | 'Hard'
+  question: string
+  options: string[]
+  correct: number
+  active: boolean
 }

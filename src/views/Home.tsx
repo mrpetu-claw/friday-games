@@ -182,7 +182,7 @@ export function HostHome() {
     setBusy(true)
     setError(null)
     try {
-      const r = await createSession(mode, target)
+      const r = await createSession(mode, target, game)
       hostCredential.set(r.code, r.host_credential)
       go(`/host/${r.code}`)
     } catch (e) {
@@ -269,8 +269,16 @@ export function HostHome() {
                       disabled={!g.available}
                       onChange={() => setGame(g.id)}
                     />
-                    {g.available ? (
+                    {g.id === 'mystery_stories' ? (
                       <img src={`${import.meta.env.BASE_URL}mysteries/ms-001.webp`} alt="" className="game-tile-art" />
+                    ) : g.id === 'trivia_battle' ? (
+                      <span className="game-tile-art trivia-tile-art" aria-hidden="true">
+                        {['A', 'B', 'C', 'D'].map((l) => (
+                          <span key={l} className={l === 'C' ? 'is-lit' : ''}>
+                            {l}
+                          </span>
+                        ))}
+                      </span>
                     ) : (
                       <span className="game-tile-art img-placeholder" aria-hidden="true" />
                     )}
@@ -330,11 +338,16 @@ export function HostHome() {
             )}
           </section>
           <section className="sheet side-sheet">
-            <h2>Stories</h2>
-            <p className="muted">Add or edit mysteries, clues and pictures in the Story Editor.</p>
-            <a className="btn" href="#/admin">
-              Open Story Editor
-            </a>
+            <h2>Game content</h2>
+            <p className="muted">Add or edit mysteries and trivia questions. Both editors use the same admin key.</p>
+            <div className="row wrap">
+              <a className="btn" href="#/admin">
+                Edit stories
+              </a>
+              <a className="btn" href="#/admin/trivia">
+                Edit trivia questions
+              </a>
+            </div>
           </section>
         </aside>
       </div>

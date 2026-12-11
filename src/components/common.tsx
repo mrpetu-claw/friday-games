@@ -89,7 +89,9 @@ export function Scoreboard({
                 <span style={{ transform: `scaleX(${Math.max(0, p.score / best)})` }} />
               </span>
               <span className="clues-found">
-                {p.clues} {p.clues === 1 ? 'clue' : 'clues'}
+                {session.game === 'trivia_battle'
+                  ? `${p.correct ?? 0} correct`
+                  : `${p.clues} ${p.clues === 1 ? 'clue' : 'clues'}`}
               </span>
             </li>
           ))}

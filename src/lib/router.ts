@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 //   #/play/CODE        public player view (safe to share in Teams)
 //   #/join/CODE        join form (name, or link code for manually added players)
 //   #/admin            Story Editor (needs the admin key)
+//   #/admin/trivia     Trivia question editor (same admin key)
 
 export type Route =
   | { name: 'home' }
@@ -14,7 +15,7 @@ export type Route =
   | { name: 'host'; code: string }
   | { name: 'play'; code: string }
   | { name: 'join'; code: string }
-  | { name: 'admin' }
+  | { name: 'admin'; section: 'stories' | 'trivia' }
   | { name: 'how' }
 
 export function parseRoute(hash: string): Route {
@@ -24,7 +25,7 @@ export function parseRoute(hash: string): Route {
   if (view === 'host') return { name: 'hostHome' }
   if (view === 'play' && c) return { name: 'play', code: c }
   if (view === 'join') return { name: 'join', code: c }
-  if (view === 'admin') return { name: 'admin' }
+  if (view === 'admin') return { name: 'admin', section: c === 'TRIVIA' ? 'trivia' : 'stories' }
   if (view === 'how') return { name: 'how' }
   return { name: 'home' }
 }

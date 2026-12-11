@@ -404,11 +404,120 @@ begin
 end $$;
 reset role;
 
+-- Trivia Battle: one open question, answer once, speed-based points on reveal only
+delete from public.rate_limits;
+set role anon;
+do $$ declare r jsonb; c text; cred text; ana text; ben text; sam text; st jsonb; pub jsonb; me jsonb; hs jsonb; v_right int; v_round uuid; co jsonb; m jsonb; q jsonb;
+begin
+  r := public.create_session('competitive', 60, 'trivia_battle'); c := r->>'code'; cred := r->>'host_credential';
+  insert into t values ('trivia_code', c);
+  ana := public.join_session(c, 'Ana')->>'player_token';
+  ben := public.join_session(c, 'Ben')->>'player_token';
+  sam := public.join_session(c, 'Sam', true)->>'player_token';
+  if public.get_public_state(c)->'session'->>'game' <> 'trivia_battle' then raise exception 'FAIL game type'; end if;
+  if public.player_trivia_state(c, ana)->>'round_id' is not null then raise exception 'FAIL round before start'; end if;
+
+  begin perform public.host_trivia_next(c, cred, 'No such category'); raise exception 'FAIL empty category';
+  exception when raise_exception then if sqlerrm <> 'no_questions_left' then raise; end if; end;
+
+  perform public.host_trivia_next(c, cred);
+  pub := public.get_public_state(c)->'trivia';
+  if pub->>'status' <> 'open' or jsonb_array_length(pub->'options') <> 4 or pub->'correct' <> 'null'::jsonb or pub->'counts' <> 'null'::jsonb
+    then raise exception 'FAIL public question leaks or malformed %', pub; end if;
+  if (public.get_public_state(c)->'session'->>'started_at') is null then raise exception 'FAIL timer not started'; end if;
+  begin perform public.host_trivia_next(c, cred); raise exception 'FAIL two open questions';
+  exception when raise_exception then if sqlerrm <> 'question_open' then raise; end if; end;
+
+  hs := public.host_trivia_state(c, cred); v_right := (hs->>'correct')::int; v_round := (pub->>'id')::uuid;
+  me := public.player_trivia_answer(c, ana, v_round, v_right);
+  if (me->>'choice')::int <> v_right or me->'points' <> 'null'::jsonb then raise exception 'FAIL answer echo %', me; end if;
+  perform public.player_trivia_answer(c, ben, v_round, (v_right + 1) % 4);
+  begin perform public.player_trivia_answer(c, ana, v_round, 0); raise exception 'FAIL answered twice';
+  exception when raise_exception then if sqlerrm <> 'already_answered' then raise; end if; end;
+  begin perform public.player_trivia_answer(c, sam, v_round, 0); raise exception 'FAIL spectator answered';
+  exception when raise_exception then if sqlerrm <> 'spectators_cannot_answer' then raise; end if; end;
+  begin perform public.player_trivia_answer(c, ana, v_round, 7); raise exception 'FAIL bad choice';
+  exception when raise_exception then if sqlerrm <> 'invalid_choice' then raise; end if; end;
+  if (public.get_public_state(c)->'trivia'->>'answered')::int <> 2 or jsonb_array_length(public.host_trivia_state(c, cred)->'answered') <> 2
+    then raise exception 'FAIL answered count'; end if;
+  -- no points before reveal
+  if exists (select 1 from jsonb_array_elements(public.get_public_state(c)->'board'->'players') x where (x->>'score')::int <> 0)
+    then raise exception 'FAIL points before reveal'; end if;
+
+  perform public.host_trivia_reveal(c, cred);
+  st := public.get_public_state(c); pub := st->'trivia';
+  if (pub->>'correct')::int <> v_right or pub->'fastest'->>'name' <> 'Ana' then raise exception 'FAIL reveal %', pub; end if;
+  if (select sum(x::int) from jsonb_array_elements_text(pub->'counts') x) <> 2 then raise exception 'FAIL counts %', pub->'counts'; end if;
+  if (select (x->>'score')::int from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ana') not between 9 and 10
+     or (select (x->>'correct')::int from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ana') <> 1
+     or (select (x->>'score')::int from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ben') <> 0
+    then raise exception 'FAIL scores %', st->'board'; end if;
+  if (public.player_trivia_state(c, ana)->>'points')::int not between 9 and 10 or (public.player_trivia_state(c, ben)->>'points')::int <> 0
+    then raise exception 'FAIL personal result'; end if;
+  begin perform public.player_trivia_answer(c, ben, v_round, v_right); raise exception 'FAIL answer after reveal';
+  exception when raise_exception then if sqlerrm <> 'question_closed' then raise; end if; end;
+  begin perform public.host_trivia_reveal(c, cred); raise exception 'FAIL double reveal';
+  exception when raise_exception then if sqlerrm <> 'no_open_question' then raise; end if; end;
+
+  -- a question never repeats in a session; a category filter works
+  perform public.host_trivia_next(c, cred, 'Space');
+  pub := public.get_public_state(c)->'trivia';
+  if pub->>'category' <> 'Space' or (pub->>'seq')::int <> 2 then raise exception 'FAIL category pick %', pub; end if;
+
+  -- mystery sessions can't run trivia; cooperative trivia adds to the team score
+  begin perform public.host_trivia_next(public.create_session('competitive')->>'code', 'x'); raise exception 'FAIL';
+  exception when raise_exception then if sqlerrm <> 'not_authorized' then raise; end if; end;
+  co := public.create_session('cooperative', 30, 'trivia_battle');
+  perform public.join_session(co->>'code', 'Cy');
+  perform public.host_trivia_next(co->>'code', co->>'host_credential');
+  hs := public.host_trivia_state(co->>'code', co->>'host_credential');
+  perform public.player_trivia_answer(co->>'code', (public.join_session(co->>'code', 'Di')->>'player_token'),
+    (public.get_public_state(co->>'code')->'trivia'->>'id')::uuid, (hs->>'correct')::int);
+  perform public.host_trivia_reveal(co->>'code', co->>'host_credential');
+  if (public.get_public_state(co->>'code')->'board'->>'team_score')::int < 5 then raise exception 'FAIL coop team score'; end if;
+
+  m := public.create_session('competitive');
+  begin perform public.host_trivia_next(m->>'code', m->>'host_credential'); raise exception 'FAIL trivia in mystery';
+  exception when raise_exception then if sqlerrm <> 'wrong_game' then raise; end if; end;
+  begin perform public.create_session('competitive', 60, 'chess'); raise exception 'FAIL bad game';
+  exception when raise_exception then if sqlerrm <> 'invalid_game' then raise; end if; end;
+
+  -- question editor
+  q := public.admin_save_trivia('test-admin-key-0123456789',
+        '{"category":"Office","difficulty":"Easy","question":"What colour is a typical sticky note?","options":["Yellow","Black","Grey","Silver"],"correct":0}');
+  if q->>'id' is null then raise exception 'FAIL save trivia'; end if;
+  q := public.admin_save_trivia('test-admin-key-0123456789', q || '{"correct":1}');
+  if (q->>'correct')::int <> 1 then raise exception 'FAIL update trivia'; end if;
+  begin perform public.admin_save_trivia('test-admin-key-0123456789', '{"category":"X","question":"Too few options?","options":["a","b"],"correct":0}');
+    raise exception 'FAIL three options';
+  exception when raise_exception then if sqlerrm <> 'four_options_required' then raise; end if; end;
+  begin perform public.admin_list_trivia('wrong'); raise exception 'FAIL admin auth';
+  exception when raise_exception then if sqlerrm <> 'not_admin' then raise; end if; end;
+  if jsonb_array_length(public.admin_list_trivia('test-admin-key-0123456789')) < 101 then raise exception 'FAIL starter pack'; end if;
+  perform public.admin_delete_trivia('test-admin-key-0123456789', (q->>'id')::uuid);
+  if jsonb_array_length(public.admin_list_trivia('test-admin-key-0123456789')) <> 100 then raise exception 'FAIL delete trivia'; end if;
+  begin perform 1 from public.trivia_questions; raise exception 'FAIL anon read questions';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- Too late: answers after the buzzer (plus 1 s grace) are refused
+do $$ declare c text := (select v from t where k='trivia_code'); rid uuid; tok text;
+begin
+  update public.trivia_rounds set closes_at = now() - interval '5 seconds'
+   where session_id = (select id from public.sessions where public_code = c) and status = 'open' returning id into rid;
+  set local role anon;
+  tok := public.join_session(c, 'Late')->>'player_token';
+  begin perform public.player_trivia_answer(c, tok, rid, 0); raise exception 'FAIL late answer';
+  exception when raise_exception then if sqlerrm <> 'too_late' then raise; end if; end;
+end $$;
+reset role;
+
 -- Housekeeping: a finished session with players, awards and reversals deletes cleanly
-update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code'));
+update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code'));
 select game_private.cleanup();
 do $$ begin
-  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code'))) then
+  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code'))) then
     raise exception 'FAIL cleanup did not delete old session'; end if;
 end $$;
 

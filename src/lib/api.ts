@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { AdminMystery, ClueShop, HostState, PublicState, WhoAmI } from './types'
+import type { AdminMystery, AdminTrivia, ClueShop, HostState, HostTriviaState, PublicState, TriviaMe, WhoAmI } from './types'
 
 const MESSAGES: Record<string, string> = {
   not_found: 'No game found with that code. Check the code and try again.',
@@ -30,6 +30,20 @@ const MESSAGES: Record<string, string> = {
   mystery_in_play: 'This mystery is being played right now. Edit it after the round closes.',
   mystery_used: 'This mystery has already been played, so it can’t be deleted. Archive it instead.',
   invalid_image: 'That file isn’t a supported image (use JPG, PNG or WebP).',
+  question_open: 'Reveal the current answer before opening the next question.',
+  no_questions_left: 'Every question in that category has been played in this game. Pick another category.',
+  no_open_question: 'There’s no open question to reveal.',
+  question_closed: 'That question has closed. Wait for the next one.',
+  too_late: 'Time ran out before your answer arrived. Be quicker on the next one!',
+  already_answered: 'You’ve already answered this question.',
+  spectators_cannot_answer: 'Spectators watch along but can’t answer.',
+  invalid_choice: 'Pick one of the four answers.',
+  wrong_game: 'That action belongs to a different game type.',
+  invalid_game: 'That game type isn’t available.',
+  four_options_required: 'Fill in all four answers.',
+  question_required: 'Write the question first.',
+  category_required: 'Choose a category.',
+  duplicate_question: 'That question is already in the list.',
   not_joined: 'This browser isn’t joined to the game. Join with your name first.',
   not_enough_points: 'You don’t have enough points for the next clue yet.',
   no_clues_left: 'There are no clues left to buy for this mystery.',
@@ -61,8 +75,8 @@ async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 }
 
 // ---- public
-export const createSession = (mode: string, coopTarget: number) =>
-  call<{ code: string; host_credential: string }>('create_session', { p_mode: mode, p_coop_target: coopTarget })
+export const createSession = (mode: string, coopTarget: number, game = 'mystery_stories') =>
+  call<{ code: string; host_credential: string }>('create_session', { p_mode: mode, p_coop_target: coopTarget, p_game: game })
 
 export const getPublicState = (code: string) => call<PublicState>('get_public_state', { p_code: code })
 
@@ -80,6 +94,12 @@ export const getClueShop = (code: string, token: string) =>
 
 export const buyClue = (code: string, token: string) =>
   call<ClueShop>('player_buy_clue', { p_code: code, p_token: token })
+
+export const triviaMe = (code: string, token: string) =>
+  call<TriviaMe>('player_trivia_state', { p_code: code, p_token: token })
+
+export const triviaAnswer = (code: string, token: string, roundId: string, choice: number) =>
+  call<TriviaMe>('player_trivia_answer', { p_code: code, p_token: token, p_round_id: roundId, p_choice: choice })
 
 export const requestLink = (code: string, linkCode: string) =>
   call<{ claim_token: string; name: string }>('request_link', { p_code: code, p_link_code: linkCode })
@@ -108,6 +128,9 @@ export function hostApi(code: string, credential: string) {
     revealSolution: () => h('host_reveal_solution'),
     closeMystery: () => h('host_close_mystery'),
     endSession: () => h('host_end_session'),
+    triviaNext: (category: string | null) => h('host_trivia_next', { p_category: category }),
+    triviaReveal: () => h('host_trivia_reveal'),
+    triviaState: () => h('host_trivia_state') as Promise<HostTriviaState>,
   }
 }
 export type HostApi = ReturnType<typeof hostApi>
@@ -121,6 +144,9 @@ export function adminApi(key: string) {
     uploadImage: (id: string, mime: string, base64: string) =>
       a('admin_upload_image', { p_mystery_id: id, p_mime: mime, p_base64: base64 }) as Promise<{ image: string }>,
     remove: (id: string) => a('admin_delete_mystery', { p_mystery_id: id }),
+    listTrivia: () => a('admin_list_trivia') as Promise<AdminTrivia[]>,
+    saveTrivia: (q: AdminTrivia) => a('admin_save_trivia', { p_question: q }) as Promise<AdminTrivia>,
+    removeTrivia: (id: string) => a('admin_delete_trivia', { p_id: id }),
   }
 }
 

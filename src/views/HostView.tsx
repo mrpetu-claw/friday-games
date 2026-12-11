@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { ConnectionBadge, ErrorNote, PageSkeleton, Scoreboard, Shell, Timer } from '../components/common'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { MysteryImage } from '../components/MysteryImage'
+import { TriviaHost } from '../games/trivia/TriviaHost'
 import { GameError, hostApi, type HostApi } from '../lib/api'
 import { resultHeadline } from '../lib/game'
 import { routeUrl } from '../lib/router'
@@ -72,6 +73,7 @@ function HostConsole({ code, api }: { code: string; api: HostApi }) {
   }
 
   const ended = data.session.status === 'ended'
+  const trivia = data.session.game === 'trivia_battle'
   return (
     <Shell wide home="#/host">
       <HostHeader state={data} connection={connection} onEnd={() => act(api.endSession)} busy={busy} />
@@ -81,8 +83,10 @@ function HostConsole({ code, api }: { code: string; api: HostApi }) {
           <p className="stamp">{data.session.end_reason === 'time_limit' ? 'Time limit reached' : 'Game ended'}</p>
           <h1>{resultHeadline(data.session, data.board)}</h1>
           <p className="muted">
-            {data.board.mysteries_solved} of {data.board.mysteries_played} mysteries solved. The results are saved and the
-            game can no longer change.
+            {trivia
+              ? `${data.board.questions_played ?? 0} questions played.`
+              : `${data.board.mysteries_solved} of ${data.board.mysteries_played} mysteries solved.`}{' '}
+            The results are saved and the game can no longer change.
           </p>
           <a className="btn btn-primary" href="#/host">
             Create a new game
@@ -91,7 +95,8 @@ function HostConsole({ code, api }: { code: string; api: HostApi }) {
       ) : null}
       <div className="host-grid">
         <div>
-          {!ended && <MysteryPanel state={data} api={api} act={act} busy={busy} />}
+          {!ended && trivia && <TriviaHost code={code} state={data} api={api} act={act} busy={busy} />}
+          {!ended && !trivia && <MysteryPanel state={data} api={api} act={act} busy={busy} />}
           <EventLog events={data.events} api={api} act={act} disabled={ended || busy} />
         </div>
         <aside>
@@ -640,6 +645,7 @@ const REASON: Record<ScoreEvent['reason'], string> = {
   wrong_guess: 'Wrong guess',
   reversal: 'Undone',
   purchase: 'Bought clue',
+  trivia: 'Correct answer',
 }
 
 function EventLog({ events, api, act, disabled }: { events: ScoreEvent[]; api: HostApi; act: Act; disabled: boolean }) {

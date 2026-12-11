@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ErrorNote, Loading, Shell } from '../components/common'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { MysteryImage } from '../components/MysteryImage'
+import { TriviaEditor } from './TriviaEditor'
 import { adminApi, GameError } from '../lib/api'
 import { adminKey } from '../lib/storage'
 import type { AdminClue, AdminMystery } from '../lib/types'
@@ -43,7 +44,7 @@ function writeDraft(id: string | undefined, m: AdminMystery | null) {
   }
 }
 
-export default function AdminView() {
+export default function AdminView({ section = 'stories' }: { section?: 'stories' | 'trivia' }) {
   const [key, setKey] = useState<string | null>(() => adminKey.get())
   if (!key)
     return (
@@ -54,14 +55,14 @@ export default function AdminView() {
         }}
       />
     )
-  return (
-    <StoryEditor
-      api={adminApi(key)}
-      onLogout={() => {
-        adminKey.set(null)
-        setKey(null)
-      }}
-    />
+  const logout = () => {
+    adminKey.set(null)
+    setKey(null)
+  }
+  return section === 'trivia' ? (
+    <TriviaEditor api={adminApi(key)} onLogout={logout} />
+  ) : (
+    <StoryEditor api={adminApi(key)} onLogout={logout} />
   )
 }
 
@@ -175,6 +176,9 @@ function StoryEditor({ api, onLogout }: { api: ReturnType<typeof adminApi>; onLo
           <button className="btn btn-primary" onClick={() => setEditing(readDraft() ?? structuredClone(EMPTY))}>
             <Plus size={18} aria-hidden="true" /> New mystery
           </button>
+          <a className="btn" href="#/admin/trivia">
+            Trivia questions
+          </a>
           <button className="btn" onClick={onLogout}>
             Lock editor
           </button>

@@ -34,7 +34,7 @@ export default function App() {
     case 'how':
       return <HowToPlay />
     case 'admin':
-      return <AdminView />
+      return <AdminView key={route.section} section={route.section} />
     case 'join':
       return <JoinView key={route.code} code={route.code} />
     default:

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ConnectionBadge, ErrorNote, PageSkeleton, Scoreboard, Shell, Timer } from '../components/common'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { MysteryImage } from '../components/MysteryImage'
+import { TriviaPlay } from '../games/trivia/TriviaPlay'
 import { buyClue, GameError, getClueShop, getPublicState, whoami } from '../lib/api'
 import { rankPlayers, resultHeadline } from '../lib/game'
 import { routeUrl } from '../lib/router'
@@ -17,14 +18,14 @@ import { useLiveState } from '../lib/useLiveState'
 // player token, so it never shows them).
 export default function PlayerView({ code }: { code: string }) {
   const { data, error, connection, refresh } = useLiveState(code, () => getPublicState(code))
-  const [me, setMe] = useState<{ id: string; name: string } | null>(null)
+  const [me, setMe] = useState<{ id: string; name: string; role: 'player' | 'spectator' } | null>(null)
   const version = data?.session.version
 
   useEffect(() => {
     const token = playerToken.get(code)
     if (!token) return
     whoami(code, token)
-      .then((w) => setMe(w.status === 'player' ? { id: w.player_id, name: w.name } : null))
+      .then((w) => setMe(w.status === 'player' ? { id: w.player_id, name: w.name, role: w.role } : null))
       .catch(() => undefined)
   }, [code, version])
 
@@ -75,6 +76,7 @@ export default function PlayerView({ code }: { code: string }) {
   }
 
   const { session, round, board } = data
+  const isTrivia = session.game === 'trivia_battle'
   const publicIds = new Set(round?.revealed_clues.map((c) => c.id) ?? [])
   const myClues = (shop?.bought ?? []).filter((c) => !publicIds.has(c.id))
   const hidden = round ? Math.max(0, round.clue_count - round.revealed_clues.length - myClues.length) : 0
@@ -95,7 +97,22 @@ export default function PlayerView({ code }: { code: string }) {
 
       {session.status === 'ended' && <Results session={session} board={board} />}
 
-      {!round ? (
+      {isTrivia ? (
+        session.status === 'lobby' && !data.trivia ? (
+          <Lobby session={session} board={board} />
+        ) : (
+          <div className="play-grid">
+            {session.status !== 'ended' ? (
+              <TriviaPlay code={code} session={session} trivia={data.trivia} me={me} />
+            ) : (
+              <span />
+            )}
+            <aside>
+              <Scoreboard session={session} board={board} highlightId={me?.id} />
+            </aside>
+          </div>
+        )
+      ) : !round ? (
         session.status !== 'ended' && <Lobby session={session} board={board} />
       ) : (
         <div className="play-grid">
@@ -232,10 +249,11 @@ function ShopCard({ shop, busy, error, onBuy }: { shop: ClueShop; busy: boolean;
 /** Before the first mystery: the shared screen's waiting room. */
 function Lobby({ session, board }: { session: SessionInfo; board: Board }) {
   const players = board.players.filter((p) => p.role === 'player')
+  const noun = session.game === 'trivia_battle' ? 'player' : 'detective'
   return (
     <section className="lobby">
       <div className="lobby-main">
-        <p className="lobby-kicker">The case opens soon</p>
+        <p className="lobby-kicker">{session.game === 'trivia_battle' ? 'The quiz starts soon' : 'The case opens soon'}</p>
         <h1 className="lobby-title">Join with this code</h1>
         <p className="lobby-code" aria-label={`Code ${session.code}`}>
           {session.code.split('').map((ch, i) => (
@@ -250,8 +268,8 @@ function Lobby({ session, board }: { session: SessionInfo; board: Board }) {
       <div className="lobby-roster">
         <h2>
           {players.length === 0
-            ? 'Waiting for detectives'
-            : `${players.length} detective${players.length === 1 ? '' : 's'} ready`}
+            ? `Waiting for ${noun}s`
+            : `${players.length} ${noun}${players.length === 1 ? '' : 's'} ready`}
         </h2>
         {players.length === 0 ? (
           <p className="muted">Names appear here as people join.</p>
@@ -280,7 +298,7 @@ function Results({ session, board }: { session: SessionInfo; board: Board }) {
   const podium = [top[1], top[0], top[2]].filter(Boolean)
   return (
     <section className="result" aria-live="polite">
-      <p className="stamp">{session.end_reason === 'time_limit' ? 'Time’s up' : 'Case closed'}</p>
+      <p className="stamp">{session.end_reason === 'time_limit' ? 'Time’s up' : session.game === 'trivia_battle' ? 'Quiz over' : 'Case closed'}</p>
       <h1>{resultHeadline(session, board)}</h1>
       {session.mode === 'competitive' && top.length > 0 && top[0].score > 0 && (
         <ol className="podium" aria-label="Top players">
@@ -298,7 +316,10 @@ function Results({ session, board }: { session: SessionInfo; board: Board }) {
         </ol>
       )}
       <p className="muted">
-        <CheckCircle2 size={16} aria-hidden="true" /> {board.mysteries_solved} of {board.mysteries_played} mysteries solved
+        <CheckCircle2 size={16} aria-hidden="true" />{' '}
+        {session.game === 'trivia_battle'
+          ? `${board.questions_played ?? 0} questions played`
+          : `${board.mysteries_solved} of ${board.mysteries_played} mysteries solved`}
       </p>
     </section>
   )
