@@ -11,16 +11,22 @@ export interface GameModule {
 
 export const GAMES: GameModule[] = [
   {
+    id: 'waiting_room',
+    name: 'Choose later',
+    tagline: 'Open a waiting room now; pick Mystery or Trivia once everyone has joined.',
+    available: true,
+  },
+  {
     id: 'mystery_stories',
     name: 'Mystery Stories',
     tagline: 'Ask yes/no questions, uncover the clues, crack the story.',
     available: true,
   },
-  { id: 'word_mystery', name: 'Word Mystery', tagline: 'Coming soon', available: false },
   {
     id: 'trivia_battle',
     name: 'Trivia Battle',
     tagline: 'Quick-fire questions, answered on phones. Faster right answers score more.',
     available: true,
   },
+  { id: 'word_mystery', name: 'Word Mystery', tagline: 'Coming soon', available: false },
 ]

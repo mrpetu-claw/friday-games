@@ -586,11 +586,36 @@ begin
 end $$;
 reset role;
 
+-- Waiting room: create without a game, pick one later, go back between games
+delete from public.rate_limits;
+set role anon;
+do $$ declare r jsonb; c text; cred text; st jsonb;
+begin
+  r := public.create_session('competitive', 60, 'waiting_room'); c := r->>'code'; cred := r->>'host_credential';
+  insert into t values ('waiting_code', c);
+  perform public.join_session(c, 'Ana');
+  st := public.get_public_state(c);
+  if st->'session'->>'game' <> 'waiting_room' or st->'session'->>'started_at' is not null then raise exception 'FAIL waiting room %', st->'session'; end if;
+  begin perform public.host_trivia_next(c, cred); raise exception 'FAIL trivia in waiting room';
+  exception when raise_exception then if sqlerrm <> 'wrong_game' then raise; end if; end;
+  perform public.host_switch_game(c, cred, 'trivia_battle');
+  if public.get_public_state(c)->'session'->>'started_at' is not null then raise exception 'FAIL clock started by picking a game'; end if;
+  perform public.host_trivia_next(c, cred);
+  if public.get_public_state(c)->'session'->>'started_at' is null then raise exception 'FAIL clock not started'; end if;
+  perform public.host_switch_game(c, cred, 'waiting_room');
+  st := public.get_public_state(c);
+  if st->'session'->>'game' <> 'waiting_room' or st->'trivia' <> 'null'::jsonb or jsonb_array_length(st->'board'->'players') <> 1
+    then raise exception 'FAIL back to waiting room %', st; end if;
+  perform public.host_switch_game(c, cred, 'mystery_stories');
+  if public.get_public_state(c)->'session'->>'game' <> 'mystery_stories' then raise exception 'FAIL pick mystery'; end if;
+end $$;
+reset role;
+
 -- Housekeeping: a finished session with players, awards and reversals deletes cleanly
-update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code', 'switch_code'));
+update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code', 'switch_code', 'waiting_code'));
 select game_private.cleanup();
 do $$ begin
-  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code', 'switch_code'))) then
+  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code', 'switch_code', 'waiting_code'))) then
     raise exception 'FAIL cleanup did not delete old session'; end if;
 end $$;
 

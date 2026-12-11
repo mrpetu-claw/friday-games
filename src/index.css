@@ -428,7 +428,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .host-home h1 { font-size: clamp(2.25rem, 4vw, 3rem); }
 .host-home legend { font-size: 1.0625rem; margin-bottom: 12px; }
 .host-home fieldset { margin-bottom: 24px; }
-.game-tiles { display: grid; gap: 16px; grid-template-columns: 1.6fr 1fr 1fr; }
+.game-tiles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 @media (max-width: 720px) { .game-tiles { grid-template-columns: 1fr; } .game-tile.is-soon .game-tile-art { display: none; } }
 .game-tile, .mode-tile {
   position: relative; cursor: pointer; display: flex; flex-direction: column;
@@ -920,3 +920,37 @@ body.has-trivia-backdrop { background: transparent; }
 .lockin-list li.is-locked svg, .lockin-list li.is-locked .lockin-state { color: var(--highlight); }
 .trivia-actions.is-ready { padding: 12px 14px; border-radius: var(--r-card); border: 1px solid rgba(233, 180, 76, 0.6); background: var(--highlight-soft); }
 .ready-note { font-weight: 600; color: var(--ink); }
+
+/* Waiting room */
+.lobby-code span { width: clamp(40px, 12vw, 104px); }
+@media (max-width: 420px) { .lobby-code { gap: 6px; } .lobby-code span { font-size: 1.75rem; border-radius: 10px; } }
+.waiting-games { margin-top: 24px; }
+.waiting-games h2 { font-size: 1.375rem; margin: 0 0 12px; text-align: center; }
+.waiting-games-row { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 720px) { .waiting-games-row { grid-template-columns: 1fr; } }
+.waiting-game { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; align-items: center; background: var(--sheet); border: 1px solid var(--edge); border-radius: var(--r-card); padding: 12px; }
+.waiting-game img, .waiting-game .trivia-tile-art { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; }
+.waiting-game h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.waiting-game p { margin: 0; color: var(--graphite); }
+.game-picker { display: grid; gap: 12px; margin-bottom: 24px; }
+.game-picker h2 { margin: 0; display: flex; align-items: center; gap: 10px; }
+.picker-tiles { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 720px) { .picker-tiles { grid-template-columns: 1fr; } }
+.picker-tile { display: grid; text-align: left; padding: 0; overflow: hidden; font: inherit; color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1.5px solid var(--rule); border-radius: var(--r-card); cursor: pointer; transition: border-color var(--t-fast); }
+.picker-tile:hover:not(:disabled) { border-color: var(--highlight); }
+.picker-tile > img, .picker-tile > .trivia-tile-art { width: 100%; aspect-ratio: 16 / 7; object-fit: cover; }
+.picker-tile-body { display: grid; gap: 4px; padding: 14px 16px 16px; }
+.picker-tile-body strong { display: inline-flex; align-items: center; gap: 8px; font-size: 1.125rem; }
+.picker-tile-body span { color: var(--graphite); }
+.change-game-options { display: grid; gap: 10px; margin: 8px 0 4px; }
+.waiting-tile-art { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0; }
+.waiting-tile-art > img { width: 100%; height: 100%; object-fit: cover; }
+.waiting-tile-art > .trivia-tile-art { padding: 10px; gap: 6px; }
+.waiting-tile-art > .trivia-tile-art span { font-size: 1.125rem; }
+@media (max-width: 920px) { .lobby { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .lobby-main { padding: 28px 14px; }
+  .lobby-roster { padding: 24px 18px; }
+  .lobby-code span { width: clamp(36px, 12vw, 52px); }
+  .waiting-game { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
+}
