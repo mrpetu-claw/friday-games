@@ -847,3 +847,5 @@ main.page { padding-top: 24px; }
 .answer-field { margin: 0; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; }
 .answer-row.is-correct .answer-field input { border-color: var(--highlight); }
 .danger-zone { border-top: 1px solid var(--rule-soft); padding-top: 16px; }
+/* Trivia: the question and answers can't be selected or copied into a search */
+.no-copy, .no-copy * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -7,6 +7,9 @@ import { useCountdown } from './useCountdown'
 
 type Act = (fn: () => Promise<unknown>) => Promise<void>
 
+const TIMES = [8, 12, 20]
+const SECONDS_KEY = 'friday-games:trivia-seconds'
+
 // Host console for Trivia Battle (page pattern: Detail, inside the host page).
 // The host sees the answer and who has answered; players never do until Reveal.
 export function TriviaHost({
@@ -25,6 +28,22 @@ export function TriviaHost({
   const [trivia, setTrivia] = useState<TriviaPublic | null>(null)
   const [hostView, setHostView] = useState<HostTriviaState | null>(null)
   const [category, setCategory] = useState<string | null>(null)
+  const [seconds, setSeconds] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem(SECONDS_KEY))
+      return TIMES.includes(v) ? v : 12
+    } catch {
+      return 12
+    }
+  })
+  const pickSeconds = (v: number) => {
+    setSeconds(v)
+    try {
+      localStorage.setItem(SECONDS_KEY, String(v))
+    } catch {
+      /* storage unavailable: keep it for this page only */
+    }
+  }
   const version = state.session.version
 
   useEffect(() => {
@@ -114,8 +133,8 @@ export function TriviaHost({
           )}
           {!trivia && (
             <p className="muted">
-              Each question runs for 20 seconds. Correct answers score 5 to 10 points: the faster, the more. Scores update when you reveal
-              the answer.
+              Correct answers score 10 points straight away, falling to 2 at the buzzer, so looking answers up doesn’t pay. Scores update
+              when you reveal the answer.
             </p>
           )}
           <fieldset className="category-pick">
@@ -139,11 +158,22 @@ export function TriviaHost({
               ))}
             </div>
           </fieldset>
+          <fieldset className="category-pick">
+            <legend>Time per question</legend>
+            <div className="chip-row">
+              {TIMES.map((t) => (
+                <label key={t} className={`chip ${seconds === t ? 'chip-on' : ''}`}>
+                  <input type="radio" name="secs" checked={seconds === t} onChange={() => pickSeconds(t)} />
+                  {t} seconds{t === 12 && <span className="muted small">recommended</span>}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="trivia-actions">
             <button
               className="btn btn-primary"
               disabled={busy || remaining === 0 || (picked !== undefined && picked.left === 0)}
-              onClick={() => act(() => api.triviaNext(category))}
+              onClick={() => act(() => api.triviaNext(category, seconds))}
             >
               <Play size={18} aria-hidden="true" /> {trivia ? 'Next question' : 'Open the first question'}
             </button>

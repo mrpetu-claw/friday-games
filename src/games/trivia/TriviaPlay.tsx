@@ -74,7 +74,14 @@ export function TriviaPlay({
   }
 
   return (
-    <section className="quiz" aria-live="polite">
+    <section
+      className="quiz no-copy"
+      aria-live="polite"
+      onCopy={(e) => e.preventDefault()}
+      onCut={(e) => e.preventDefault()}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
       <div className="quiz-head">
         <p className="meta">
           <span>Question {trivia.seq}</span>

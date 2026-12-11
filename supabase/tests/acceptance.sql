@@ -422,6 +422,7 @@ begin
 
   perform public.host_trivia_next(c, cred);
   pub := public.get_public_state(c)->'trivia';
+  if extract(epoch from ((pub->>'closes_at')::timestamptz - (pub->>'opened_at')::timestamptz)) <> 12 then raise exception 'FAIL default 12 seconds'; end if;
   if pub->>'status' <> 'open' or jsonb_array_length(pub->'options') <> 4 or pub->'correct' <> 'null'::jsonb or pub->'counts' <> 'null'::jsonb
     then raise exception 'FAIL public question leaks or malformed %', pub; end if;
   if (public.get_public_state(c)->'session'->>'started_at') is null then raise exception 'FAIL timer not started'; end if;
@@ -459,8 +460,14 @@ begin
   begin perform public.host_trivia_reveal(c, cred); raise exception 'FAIL double reveal';
   exception when raise_exception then if sqlerrm <> 'no_open_question' then raise; end if; end;
 
+  -- the host picks the time per question, within 8 to 30 seconds
+  begin perform public.host_trivia_next(c, cred, null, 5); raise exception 'FAIL 5 seconds';
+  exception when raise_exception then if sqlerrm <> 'invalid_seconds' then raise; end if; end;
+
   -- a question never repeats in a session; a category filter works
-  perform public.host_trivia_next(c, cred, 'Space');
+  perform public.host_trivia_next(c, cred, 'Space', 8);
+  pub := public.get_public_state(c)->'trivia';
+  if extract(epoch from ((pub->>'closes_at')::timestamptz - (pub->>'opened_at')::timestamptz)) <> 8 then raise exception 'FAIL chosen seconds'; end if;
   pub := public.get_public_state(c)->'trivia';
   if pub->>'category' <> 'Space' or (pub->>'seq')::int <> 2 then raise exception 'FAIL category pick %', pub; end if;
 
@@ -512,6 +519,15 @@ begin
   exception when raise_exception then if sqlerrm <> 'too_late' then raise; end if; end;
 end $$;
 reset role;
+
+-- Trivia points: 10 at the start, 2 at the buzzer, linear in between
+do $$ declare r public.trivia_rounds;
+begin
+  r.opened_at := now(); r.closes_at := now() + interval '12 seconds';
+  if game_private.trivia_points(r, r.opened_at) <> 10 or game_private.trivia_points(r, r.closes_at) <> 2
+     or game_private.trivia_points(r, r.opened_at + interval '6 seconds') <> 6
+    then raise exception 'FAIL points curve'; end if;
+end $$;
 
 -- Housekeeping: a finished session with players, awards and reversals deletes cleanly
 update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code'));
