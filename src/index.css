@@ -849,3 +849,61 @@ main.page { padding-top: 24px; }
 .danger-zone { border-top: 1px solid var(--rule-soft); padding-top: 16px; }
 /* Trivia: the question and answers can't be selected or copied into a search */
 .no-copy, .no-copy * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* ---------------------------------------------------------------- Trivia backdrops
+   One atmosphere per category, behind the question (player and shared screen).
+   A painted picture at public/trivia/<slug>.webp replaces the drawn motif. */
+body.has-trivia-backdrop { background: transparent; }
+.trivia-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: var(--paper); }
+.trivia-backdrop-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.trivia-backdrop-motif { position: absolute; inset: 0; }
+.trivia-backdrop-scrim { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 70% at 50% 40%, transparent 40%, rgba(10, 8, 7, 0.55)); }
+.trivia-backdrop.has-picture .trivia-backdrop-motif { display: none; }
+.trivia-backdrop.has-picture .trivia-backdrop-scrim { background: linear-gradient(rgba(18, 14, 12, 0.55), rgba(18, 14, 12, 0.8)); }
+.quiz-category { display: inline-flex; align-items: center; gap: 6px; }
+
+.theme-general { background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(233, 180, 76, 0.14), transparent 70%), var(--paper); }
+
+.theme-christmas { background:
+  radial-gradient(ellipse 60% 55% at 0% 10%, rgba(190, 30, 50, 0.55), transparent 70%),
+  radial-gradient(ellipse 65% 60% at 100% 100%, rgba(25, 110, 66, 0.6), transparent 70%),
+  radial-gradient(ellipse 40% 30% at 50% 0%, rgba(233, 180, 76, 0.18), transparent 70%),
+  #120d0b; }
+
+.theme-christmas .trivia-backdrop-motif::before, .theme-christmas .trivia-backdrop-motif::after { content: ''; position: absolute; left: 0; right: 0; top: -300px; bottom: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cg fill='white'%3E %3Ccircle cx='20' cy='30' r='2' opacity='.8'/%3E%3Ccircle cx='90' cy='120' r='1.5' opacity='.6'/%3E%3Ccircle cx='160' cy='60' r='2.5' opacity='.7'/%3E %3Ccircle cx='230' cy='200' r='1.8' opacity='.6'/%3E%3Ccircle cx='280' cy='20' r='1.4' opacity='.5'/%3E%3Ccircle cx='50' cy='240' r='2.2' opacity='.7'/%3E %3Ccircle cx='130' cy='280' r='1.6' opacity='.5'/%3E%3Ccircle cx='200' cy='150' r='1.3' opacity='.5'/%3E%3Ccircle cx='260' cy='110' r='2' opacity='.6'/%3E%3C/g%3E%3C/svg%3E"); animation: snow-fall 18s linear infinite; }
+.theme-christmas .trivia-backdrop-motif::after { top: -200px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cg fill='white'%3E %3Ccircle cx='30' cy='70' r='1' opacity='.5'/%3E%3Ccircle cx='110' cy='20' r='1.2' opacity='.4'/%3E%3Ccircle cx='170' cy='130' r='1' opacity='.5'/%3E %3Ccircle cx='70' cy='170' r='.9' opacity='.4'/%3E%3Ccircle cx='140' cy='90' r='1.1' opacity='.45'/%3E%3C/g%3E%3C/svg%3E"); animation-duration: 11s; }
+@keyframes snow-fall { from { transform: translateY(0); } to { transform: translateY(300px); } }
+.theme-christmas .trivia-backdrop-motif::after { animation-name: snow-fall-near; }
+@keyframes snow-fall-near { from { transform: translateY(0); } to { transform: translateY(200px); } }
+
+.theme-space { background: radial-gradient(ellipse 50% 40% at 80% 20%, rgba(120, 90, 220, 0.3), transparent 70%), radial-gradient(circle at 12% 95%, rgba(90, 150, 230, 0.22), transparent 30%), #07070d; }
+.theme-space .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg fill='white'%3E %3Ccircle cx='12' cy='40' r='1.2' opacity='.9'/%3E%3Ccircle cx='70' cy='12' r='.8' opacity='.6'/%3E%3Ccircle cx='130' cy='80' r='1.4' opacity='.8'/%3E %3Ccircle cx='200' cy='30' r='.9' opacity='.5'/%3E%3Ccircle cx='240' cy='120' r='1.1' opacity='.7'/%3E%3Ccircle cx='40' cy='150' r='.7' opacity='.5'/%3E %3Ccircle cx='100' cy='210' r='1.3' opacity='.8'/%3E%3Ccircle cx='170' cy='180' r='.8' opacity='.6'/%3E%3Ccircle cx='230' cy='240' r='1' opacity='.6'/%3E %3Ccircle cx='20' cy='240' r='.9' opacity='.5'/%3E%3Ccircle cx='150' cy='140' r='.6' opacity='.5'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-geography { background: radial-gradient(ellipse 60% 50% at 85% 50%, rgba(60, 130, 160, 0.22), transparent 70%), #0f0e0c; }
+.theme-geography .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='160'%3E%3Cg fill='none' stroke='%23e9b44c' stroke-opacity='.16' stroke-width='1'%3E %3Cpath d='M0 40 Q120 20 240 40M0 80 Q120 64 240 80M0 120 Q120 108 240 120'/%3E%3Cpath d='M40 0 Q20 80 40 160M120 0 V160M200 0 Q220 80 200 160'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-science { background: radial-gradient(ellipse 60% 50% at 20% 20%, rgba(60, 170, 160, 0.2), transparent 70%), #0b0f0f; }
+.theme-science .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='96'%3E%3Cg fill='none' stroke='%236fd3c8' stroke-opacity='.14' stroke-width='1.2'%3E %3Cpath d='M42 0 L84 24 L84 72 L42 96 L0 72 L0 24 Z'/%3E%3Ccircle cx='42' cy='0' r='3' fill='%236fd3c8' fill-opacity='.2'/%3E%3Ccircle cx='84' cy='72' r='3' fill='%236fd3c8' fill-opacity='.2'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-nature { background: radial-gradient(ellipse 70% 60% at 0% 100%, rgba(50, 120, 70, 0.35), transparent 70%), #0c0f0b; }
+.theme-nature .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%2357a86b' fill-opacity='.14'%3E %3Cpath d='M40 60 C60 20 110 20 120 30 C110 70 70 90 40 60 Z'/%3E%3Cpath d='M150 170 C160 130 210 120 215 130 C205 170 175 185 150 170 Z'/%3E %3Cpath d='M30 190 C35 160 70 150 78 156 C72 184 50 198 30 190 Z'/%3E%3C/g%3E%3Cg stroke='%2357a86b' stroke-opacity='.2' fill='none'%3E %3Cpath d='M40 60 L120 30M150 170 L215 130M30 190 L78 156'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-history { background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(170, 120, 60, 0.28), transparent 70%), #120e0a; }
+.theme-history .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg stroke='%23c9a46a' stroke-opacity='.1' stroke-width='2'%3E %3Cpath d='M14 0V120M26 0V120M38 0V120'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-food { background: radial-gradient(ellipse 60% 50% at 50% 100%, rgba(220, 120, 40, 0.28), transparent 70%), #120d0a; }
+.theme-food .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='%23d6303c' fill-opacity='.07'%3E %3Crect width='24' height='48'/%3E%3Crect width='48' height='24'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-sport { background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(40, 120, 60, 0.32), transparent 75%), #0b0f0b; }
+.theme-sport .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='700' viewBox='0 0 1200 700'%3E%3Cg fill='none' stroke='white' stroke-opacity='.1' stroke-width='3'%3E %3Crect x='40' y='40' width='1120' height='620'/%3E%3Cpath d='M600 40V660'/%3E%3Ccircle cx='600' cy='350' r='110'/%3E %3Crect x='40' y='200' width='150' height='300'/%3E%3Crect x='1010' y='200' width='150' height='300'/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat; }
+.theme-words { background: radial-gradient(ellipse 60% 50% at 80% 10%, rgba(233, 180, 76, 0.16), transparent 70%), #110e0b; }
+.theme-words .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='200'%3E%3Cg fill='%23e9b44c' fill-opacity='.1' font-family='Georgia,serif'%3E %3Ctext x='10' y='60' font-size='56'%3EA%3C/text%3E%3Ctext x='120' y='40' font-size='30'%3Eq%3C/text%3E%3Ctext x='200' y='110' font-size='64'%3E%26amp;%3C/text%3E %3Ctext x='60' y='160' font-size='40'%3E%3F%3C/text%3E%3Ctext x='160' y='190' font-size='34'%3EZ%3C/text%3E%3Ctext x='240' y='40' font-size='26'%3E%C3%A9%3C/text%3E%3C/g%3E%3C/svg%3E"); }
+.theme-technology { background: radial-gradient(ellipse 60% 50% at 90% 10%, rgba(60, 130, 230, 0.24), transparent 70%), #090c12; }
+.theme-technology .trivia-backdrop-motif { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cg fill='none' stroke='%235fb3ff' stroke-opacity='.15' stroke-width='1.5'%3E %3Cpath d='M0 40 H60 L80 60 H140 M100 0 V30 L120 50 V200 M200 140 H150 L130 120 H40 V200 M20 100 H70'/%3E%3C/g%3E %3Cg fill='%235fb3ff' fill-opacity='.25'%3E%3Ccircle cx='140' cy='60' r='3.5'/%3E%3Ccircle cx='20' cy='100' r='3.5'/%3E%3Ccircle cx='70' cy='100' r='3.5'/%3E%3Ccircle cx='40' cy='120' r='3.5'/%3E%3C/g%3E%3C/svg%3E"); }
+.theme-arts { background:
+  radial-gradient(ellipse 45% 40% at 10% 20%, rgba(170, 60, 120, 0.3), transparent 70%),
+  radial-gradient(ellipse 45% 40% at 90% 80%, rgba(40, 140, 150, 0.28), transparent 70%),
+  radial-gradient(ellipse 40% 35% at 70% 10%, rgba(233, 180, 76, 0.18), transparent 70%), #100d0d; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-christmas .trivia-backdrop-motif::before, .theme-christmas .trivia-backdrop-motif::after { animation: none; }
+}
+
+/* Christmas: a string of fairy lights along the top of the question card */
+.quiz.quiz-theme-christmas { position: relative; padding-top: 52px; border-color: rgba(214, 48, 60, 0.45); }
+.quiz.quiz-theme-christmas::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 56px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='56'%3E %3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='white' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cpath d='M0 8 Q50 34 100 8 T200 8' fill='none' stroke='%23261a12' stroke-width='2'/%3E %3Ccircle cx='25' cy='22' r='13' fill='%23e9b44c' opacity='.55'/%3E%3Ccircle cx='25' cy='22' r='4.5' fill='%23ffd36b'/%3E %3Ccircle cx='75' cy='22' r='13' fill='%23d6303c' opacity='.55'/%3E%3Ccircle cx='75' cy='22' r='4.5' fill='%23ff5a5f'/%3E %3Ccircle cx='125' cy='22' r='13' fill='%232fa86a' opacity='.55'/%3E%3Ccircle cx='125' cy='22' r='4.5' fill='%2364e09a'/%3E %3Ccircle cx='175' cy='22' r='13' fill='%23ffffff' opacity='.4'/%3E%3Ccircle cx='175' cy='22' r='4.5' fill='%23fff6dc'/%3E%3C/svg%3E") repeat-x; border-radius: var(--r-sheet) var(--r-sheet) 0 0; animation: lights-glow 2.4s ease-in-out infinite alternate; }
+@keyframes lights-glow { from { opacity: 0.75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .quiz.quiz-theme-christmas::before { animation: none; } }
