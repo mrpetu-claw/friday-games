@@ -4,6 +4,8 @@ import { assetUrl } from '../lib/router'
 
 // Pictures uploaded in the Story Editor live in the database ("db:<id>:<version>");
 // the original ones ship with the site. Loaded images are cached per version.
+// A bundled drawn placeholder (mysteries/ms-XXX.svg) is upgraded to its painted
+// version (ms-XXX.webp) when one has been added to the site, without a DB change.
 const cache = new Map<string, string>()
 
 export function MysteryImage({ path, className }: { path: string; className?: string }) {
@@ -30,9 +32,19 @@ export function MysteryImage({ path, className }: { path: string; className?: st
     }
   }, [path])
 
+  const [painted, setPainted] = useState(true)
+  useEffect(() => setPainted(true), [path])
+
   if (!src) return <div className={`${className ?? ''} img-placeholder`} aria-hidden="true" />
-  return <img src={src} alt="" className={className} />
+  const upgrade = painted && PLACEHOLDER.test(src) ? src.replace(PLACEHOLDER, '.webp') : null
+  return upgrade ? (
+    <img src={upgrade} alt="" className={className} onError={() => setPainted(false)} />
+  ) : (
+    <img src={src} alt="" className={className} />
+  )
 }
+
+const PLACEHOLDER = /(?<=mysteries\/ms-\d+)\.svg$/
 
 function resolveSync(path: string): string | null {
   if (!path) return ''
