@@ -531,11 +531,66 @@ begin
     then raise exception 'FAIL points curve'; end if;
 end $$;
 
+-- Switch game: same code, players and clock; points reset; works both ways
+delete from public.rate_limits;
+set role anon;
+do $$ declare r jsonb; c text; cred text; ana text; st jsonb; exp1 text; v_round uuid; hs jsonb;
+begin
+  r := public.create_session('competitive'); c := r->>'code'; cred := r->>'host_credential';
+  insert into t values ('switch_code', c);
+  ana := public.join_session(c, 'Ana')->>'player_token';
+  perform public.join_session(c, 'Ben');
+  perform public.host_start_mystery(c, cred, 'MS-004');
+  st := public.host_get_state(c, cred);
+  perform public.host_award_clue(c, cred, (st->'round'->'clues'->0->>'id')::uuid,
+    (select (x->>'id')::uuid from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ana'));
+  perform public.host_award_bonus(c, cred, 'partial', (select (x->>'id')::uuid from jsonb_array_elements(st->'board'->'players') x where x->>'name' = 'Ana'));
+  perform public.player_buy_clue(c, ana);
+  exp1 := public.get_public_state(c)->'session'->>'expires_at';
+
+  begin perform public.host_switch_game(c, cred, 'mystery_stories'); raise exception 'FAIL same game';
+  exception when raise_exception then if sqlerrm <> 'same_game' then raise; end if; end;
+  begin perform public.host_switch_game(c, 'wrong', 'trivia_battle'); raise exception 'FAIL auth';
+  exception when raise_exception then if sqlerrm <> 'not_authorized' then raise; end if; end;
+
+  perform public.host_switch_game(c, cred, 'trivia_battle');
+  st := public.get_public_state(c);
+  if st->'session'->>'game' <> 'trivia_battle' or st->'session'->>'code' <> c then raise exception 'FAIL switched %', st->'session'; end if;
+  if st->'session'->>'expires_at' <> exp1 or st->'session'->>'status' <> 'active' then raise exception 'FAIL clock kept'; end if;
+  if st->'round' <> 'null'::jsonb or st->'trivia' <> 'null'::jsonb then raise exception 'FAIL old round cleared'; end if;
+  if jsonb_array_length(st->'board'->'players') <> 2 or exists (select 1 from jsonb_array_elements(st->'board'->'players') x where (x->>'score')::int <> 0)
+    then raise exception 'FAIL players kept, points reset %', st->'board'; end if;
+  if (st->'board'->>'mysteries_played')::int <> 0 then raise exception 'FAIL counts reset'; end if;
+  if public.whoami(c, ana)->>'name' <> 'Ana' then raise exception 'FAIL player token still valid'; end if;
+  if jsonb_array_length(public.host_get_state(c, cred)->'events') <> 0 then raise exception 'FAIL score history reset'; end if;
+
+  -- play a trivia question, then switch back mid-question
+  perform public.host_trivia_next(c, cred);
+  v_round := (public.get_public_state(c)->'trivia'->>'id')::uuid;
+  hs := public.host_trivia_state(c, cred);
+  perform public.player_trivia_answer(c, ana, v_round, (hs->>'correct')::int);
+  perform public.host_trivia_reveal(c, cred);
+  if (public.get_public_state(c)->'board'->>'questions_played')::int <> 1 then raise exception 'FAIL questions count'; end if;
+  perform public.host_trivia_next(c, cred);
+  perform public.host_switch_game(c, cred, 'mystery_stories');
+  st := public.get_public_state(c);
+  if st->'session'->>'game' <> 'mystery_stories' or (st->'board'->>'questions_played')::int <> 0
+     or exists (select 1 from jsonb_array_elements(st->'board'->'players') x where (x->>'score')::int <> 0)
+    then raise exception 'FAIL switch back %', st; end if;
+  perform public.host_start_mystery(c, cred, 'MS-001');
+  if (public.get_public_state(c)->'board'->>'mysteries_played')::int <> 1 then raise exception 'FAIL new mystery count'; end if;
+
+  perform public.host_end_session(c, cred);
+  begin perform public.host_switch_game(c, cred, 'trivia_battle'); raise exception 'FAIL switch after end';
+  exception when raise_exception then if sqlerrm <> 'session_ended' then raise; end if; end;
+end $$;
+reset role;
+
 -- Housekeeping: a finished session with players, awards and reversals deletes cleanly
-update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code'));
+update public.sessions set created_at = now() - interval '8 days' where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code', 'switch_code'));
 select game_private.cleanup();
 do $$ begin
-  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code'))) then
+  if exists (select 1 from public.sessions where public_code in (select v from t where k in ('code', 'shop_code', 'trivia_code', 'switch_code'))) then
     raise exception 'FAIL cleanup did not delete old session'; end if;
 end $$;
 

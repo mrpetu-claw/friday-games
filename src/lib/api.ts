@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   spectators_cannot_answer: 'Spectators watch along but can’t answer.',
   invalid_choice: 'Pick one of the four answers.',
   invalid_seconds: 'Choose between 8 and 30 seconds per question.',
+  same_game: 'You’re already playing that game.',
   wrong_game: 'That action belongs to a different game type.',
   invalid_game: 'That game type isn’t available.',
   four_options_required: 'Fill in all four answers.',
@@ -129,6 +130,7 @@ export function hostApi(code: string, credential: string) {
     revealSolution: () => h('host_reveal_solution'),
     closeMystery: () => h('host_close_mystery'),
     endSession: () => h('host_end_session'),
+    switchGame: (game: string) => h('host_switch_game', { p_game: game }),
     triviaNext: (category: string | null, seconds: number) =>
       h('host_trivia_next', { p_category: category, p_seconds: seconds }),
     triviaReveal: () => h('host_trivia_reveal'),

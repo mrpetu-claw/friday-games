@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, Flag } from 'lucide-react'
+import { ArrowLeftRight, Copy, ExternalLink, Flag } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ConnectionBadge, ErrorNote, PageSkeleton, Scoreboard, Shell, Timer } from '../components/common'
 import { ConfirmButton } from '../components/ConfirmButton'
@@ -76,7 +76,13 @@ function HostConsole({ code, api }: { code: string; api: HostApi }) {
   const trivia = data.session.game === 'trivia_battle'
   return (
     <Shell wide home="#/host">
-      <HostHeader state={data} connection={connection} onEnd={() => act(api.endSession)} busy={busy} />
+      <HostHeader
+        state={data}
+        connection={connection}
+        onEnd={() => act(api.endSession)}
+        onSwitch={(game) => act(() => api.switchGame(game))}
+        busy={busy}
+      />
       <ErrorNote error={actionError} />
       {ended ? (
         <section className="result">
@@ -112,17 +118,21 @@ function HostHeader({
   state,
   connection,
   onEnd,
+  onSwitch,
   busy,
 }: {
   state: HostState
   connection: ReturnType<typeof useLiveState>['connection']
   onEnd: () => void
+  onSwitch: (game: string) => void
   busy: boolean
 }) {
   const [copied, setCopied] = useState(false)
   const [showLink, setShowLink] = useState(false)
   const s = state.session
   const message = `Join Friday Games: ${routeUrl(`/join/${s.code}`)} (code ${s.code})`
+  const otherGame = s.game === 'trivia_battle' ? 'mystery_stories' : 'trivia_battle'
+  const otherName = otherGame === 'trivia_battle' ? 'Trivia Battle' : 'Mystery Stories'
   const copy = async () => {
     const ok = await copyText(message)
     if (ok) {
@@ -156,6 +166,20 @@ function HostHeader({
         <button className="btn" onClick={copy}>
           <Copy size={18} aria-hidden="true" /> {copied ? 'Copied' : 'Copy join link'}
         </button>
+        {s.status !== 'ended' && (
+          <ConfirmButton
+            className="btn"
+            disabled={busy}
+            title={`Switch to ${otherName}?`}
+            body={`Everyone stays in game ${s.code} with the same names, and the clock keeps running. Scores go back to 0 for ${otherName}${
+              s.game === 'mystery_stories' ? ', and the current mystery closes.' : ', and the current question closes.'
+            }`}
+            confirmLabel={`Switch to ${otherName}`}
+            onConfirm={() => onSwitch(otherGame)}
+          >
+            <ArrowLeftRight size={18} aria-hidden="true" /> Switch to {otherName}
+          </ConfirmButton>
+        )}
         {s.status !== 'ended' && (
           <ConfirmButton
             className="btn btn-danger"
